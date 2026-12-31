@@ -491,10 +491,14 @@ static constexpr void setArrayFastPathClassFlags(ClassFlags &res) {
   res.unusedPadding = 0;
 }
 
-/// Declared in JSLib.h so it can be used outside of JSLib. This is deliberately
-/// defined out-of-line because it is a slow path and we don't want it to affect
+/// Check that the prototype chain of arrays starting at Array.prototype does
+/// not contain any index-like properties, and that Array.prototype is not in
+/// sparse mode. If so, update the epoch in the runtime so that calling this
+/// function can be skipped when the epoch matches. This is deliberately defined
+/// out-of-line because it is a slow path and we don't want it to affect
 /// inlining of arrayFastPathCheck.
-bool checkAndCacheArrayProtoForFastPath(Runtime &runtime) {
+/// \return true if the check passed, false otherwise.
+static bool checkAndCacheProtoForFastPath(Runtime &runtime) {
   Handle<JSObject> arrParent = runtime.arrayPrototype;
   JSObject::setCachedUsingEpoch(arrParent, runtime);
 
@@ -622,7 +626,7 @@ bool arrayFastPathCheck(
   }
 
   if (LLVM_UNLIKELY(!runtime.checkArrayFastPathParentEpoch()))
-    return checkAndCacheArrayProtoForFastPath(runtime);
+    return checkAndCacheProtoForFastPath(runtime);
 
   return true;
 }
@@ -668,18 +672,6 @@ CallResult<HermesValue> arrayConstructor(void *, Runtime &runtime) {
     PinnedValue<JSArray> self;
   } lv;
   LocalsRAII lraii(runtime, &lv);
-
-  // Array(n) is usually filled right away, so make room for the elements. A
-  // large one may stay mostly empty, so let its storage grow when it is needed.
-  constexpr uint32_t kMaxInitialCapacity = 256;
-  JSArray::size_type capacity = 0;
-  if (args.getArgCount() == 1 && args.getArg(0).isNumber()) {
-    double number = args.getArg(0).getNumber();
-    // A number that is not a valid length throws below.
-    if (number > 0 && number <= kMaxInitialCapacity)
-      capacity = static_cast<JSArray::size_type>(number);
-  }
-
   // If this is not a construct call, or it is a construct call and new.target
   // is the array constructor, then we know what parent to use to create the new
   // JSArray.
@@ -689,11 +681,7 @@ CallResult<HermesValue> arrayConstructor(void *, Runtime &runtime) {
            runtime.arrayConstructor.getHermesValue().getRaw()))) {
     CallResult<PseudoHandle<JSArray>> selfRes =
         JSArray::createNoAllocPropStorage(
-            runtime,
-            runtime.arrayPrototype,
-            runtime.classJSArray,
-            capacity,
-            0);
+            runtime, runtime.arrayPrototype, runtime.classJSArray);
     if (LLVM_UNLIKELY(selfRes == ExecutionStatus::EXCEPTION)) {
       return ExecutionStatus::EXCEPTION;
     }
@@ -708,7 +696,7 @@ CallResult<HermesValue> arrayConstructor(void *, Runtime &runtime) {
       return ExecutionStatus::EXCEPTION;
     }
     lv.selfParent = std::move(*thisParentRes);
-    auto arrRes = JSArray::create(runtime, lv.selfParent, capacity, 0);
+    auto arrRes = JSArray::create(runtime, lv.selfParent);
     if (LLVM_UNLIKELY(arrRes == ExecutionStatus::EXCEPTION)) {
       return ExecutionStatus::EXCEPTION;
     }

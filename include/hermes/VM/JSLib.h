@@ -99,15 +99,6 @@ enum class TypeErrorKind {
   NumKinds
 };
 
-/// Check that the prototype chain of arrays starting at Array.prototype does
-/// not contain any index-like properties, and that Array.prototype is not in
-/// sparse mode. If so, update the epoch in the runtime so that calling this
-/// function can be skipped when the epoch matches.
-/// The caller must check that Array.prototype has no dense elements, since
-/// adding those does not change the epoch.
-/// \return true if the check passed, false otherwise.
-bool checkAndCacheArrayProtoForFastPath(Runtime &runtime);
-
 /// Check for the fast path for array methods that can be optimized when
 /// running on an extensible ordinary JSArray with the standard HiddenClass
 /// ('length' hasn't been modified) with no accessors or indexed properties in
