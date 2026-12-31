@@ -60,6 +60,48 @@ for (var i = 0; i < 6; ++i)
 print(show(arr));
 // CHECK-NEXT: 0,1,2,3,4,5 length 6
 
+// Storage that starts with room for the elements, and storage that does not.
+[1, 255, 256, 257, 1000].forEach(function (n) {
+  var arr = fill(n, 0, nothing);
+  var sum = 0;
+  for (var i = 0; i < n; ++i)
+    sum += arr[i];
+  print(n, arr.length, Object.keys(arr).length, sum === n * (n - 1) / 2);
+});
+// CHECK-NEXT: 1 1 1 true
+// CHECK-NEXT: 255 255 255 true
+// CHECK-NEXT: 256 256 256 true
+// CHECK-NEXT: 257 257 257 true
+// CHECK-NEXT: 1000 1000 1000 true
+[2.5, -1, NaN, 4294967296].forEach(function (n) {
+  try {
+    print(Array(n).length);
+  } catch (e) {
+    print(e.name);
+  }
+});
+// CHECK-NEXT: RangeError
+// CHECK-NEXT: RangeError
+// CHECK-NEXT: RangeError
+// CHECK-NEXT: RangeError
+// The room is not observable.
+arr = Array(8);
+print(0 in arr, Object.keys(arr).length, arr.concat([1]).length, arr.indexOf());
+// CHECK-NEXT: false 0 9 -1
+arr[20] = 20;
+print(Object.keys(arr).join(), arr.length);
+// CHECK-NEXT: 20 21
+arr = Array(8);
+arr.push(1);
+print(Object.keys(arr).join(), arr.length);
+// CHECK-NEXT: 8 9
+arr = Array(8);
+arr.length = 2;
+arr[0] = 0;
+arr[2] = 2;
+print(show(arr));
+// CHECK-NEXT: 0,-,2 length 3
+
 // Values that need an allocation to be stored in some configurations.
 arr = Array(3);
 for (var i = 0; i < 3; ++i)

@@ -2771,6 +2771,17 @@ CallResult<bool> JSObject::putAbsentElement_RJS(
       LLVM_LIKELY(!selfHandle->getClass(runtime)->mayRefuseProperties()) &&
       (LLVM_LIKELY(runtime.checkArrayFastPathParentEpoch()) ||
        checkAndCacheArrayProtoForFastPath(runtime))) {
+    // Filling Array(n) in order needs no change of the length, and usually no
+    // allocation.
+    auto *self = vmcast<JSArray>(*selfHandle);
+    if (LLVM_LIKELY(!self->isSparseByClass(runtime)) &&
+        arrayIndex < JSArray::getLength(self, runtime)) {
+      OptValue<SmallHermesValue> shv =
+          SmallHermesValue::tryEncodeHermesValueNoAlloc(*valueHandle, runtime);
+      if (LLVM_LIKELY(shv) &&
+          LLVM_LIKELY(self->tryAppendWithinCapacity(runtime, arrayIndex, *shv)))
+        return true;
+    }
     return putNewElement(selfHandle, runtime, arrayIndex, valueHandle, opFlags);
   }
   return putComputedFromChain_RJS(

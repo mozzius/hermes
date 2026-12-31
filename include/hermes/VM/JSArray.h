@@ -168,6 +168,27 @@ class ArrayImpl : public JSObject {
     return res;
   }
 
+  /// Append \p value to the storage if \p index is where it ends and it has the
+  /// capacity. The ".length" property is not affected. This does not allocate.
+  /// \pre the array is dense and extensible.
+  /// \return false if nothing was done.
+  bool tryAppendWithinCapacity(
+      Runtime &runtime,
+      size_type index,
+      SmallHermesValue value) {
+    auto *storage = getIndexedStorageNullable(runtime);
+    if (LLVM_UNLIKELY(
+            index != getEndIndex() || !storage ||
+            elemCount_ >= storage->capacity()))
+      return false;
+    assert(
+        storage->size() == elemCount_ &&
+        "the storage must contain exactly the elements");
+    storage->pushWithinCapacity(runtime, value);
+    ++elemCount_;
+    return true;
+  }
+
   /// \return the first index of the array.
   size_type getBeginIndex() const {
     return beginIndex_;
