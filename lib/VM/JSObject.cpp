@@ -2760,6 +2760,19 @@ CallResult<bool> JSObject::putAbsentElement_RJS(
   assert(
       selfHandle->indexedStorageIsAuthoritative(runtime) &&
       "a named property may have the index");
+  // Skip the search of the prototype chain for an ordinary array when no array
+  // inherits elements. This is the usual case when an array is filled in order.
+  // arrayPrototype is tested for dense elements every time, because adding them
+  // does not change the epoch. An object that may refuse the element takes the
+  // general path, which raises the error.
+  if (LLVM_LIKELY(vmisa<JSArray>(*selfHandle)) &&
+      LLVM_LIKELY(selfHandle->getParent(runtime) == *runtime.arrayPrototype) &&
+      LLVM_LIKELY(runtime.arrayPrototype->getElemCount() == 0) &&
+      LLVM_LIKELY(!selfHandle->getClass(runtime)->mayRefuseProperties()) &&
+      (LLVM_LIKELY(runtime.checkArrayFastPathParentEpoch()) ||
+       checkAndCacheArrayProtoForFastPath(runtime))) {
+    return putNewElement(selfHandle, runtime, arrayIndex, valueHandle, opFlags);
+  }
   return putComputedFromChain_RJS(
       selfHandle,
       runtime,

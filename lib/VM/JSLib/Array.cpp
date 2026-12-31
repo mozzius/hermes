@@ -491,14 +491,10 @@ static constexpr void setArrayFastPathClassFlags(ClassFlags &res) {
   res.unusedPadding = 0;
 }
 
-/// Check that the prototype chain of arrays starting at Array.prototype does
-/// not contain any index-like properties, and that Array.prototype is not in
-/// sparse mode. If so, update the epoch in the runtime so that calling this
-/// function can be skipped when the epoch matches. This is deliberately defined
-/// out-of-line because it is a slow path and we don't want it to affect
+/// Declared in JSLib.h so it can be used outside of JSLib. This is deliberately
+/// defined out-of-line because it is a slow path and we don't want it to affect
 /// inlining of arrayFastPathCheck.
-/// \return true if the check passed, false otherwise.
-static bool checkAndCacheProtoForFastPath(Runtime &runtime) {
+bool checkAndCacheArrayProtoForFastPath(Runtime &runtime) {
   Handle<JSObject> arrParent = runtime.arrayPrototype;
   JSObject::setCachedUsingEpoch(arrParent, runtime);
 
@@ -626,7 +622,7 @@ bool arrayFastPathCheck(
   }
 
   if (LLVM_UNLIKELY(!runtime.checkArrayFastPathParentEpoch()))
-    return checkAndCacheProtoForFastPath(runtime);
+    return checkAndCacheArrayProtoForFastPath(runtime);
 
   return true;
 }
